@@ -472,15 +472,29 @@ fn a_segment_may_end_at_the_end_of_the_image() -> Result<(), ElfParserError> {
 }
 
 #[test]
-fn a_segment_may_end_at_the_top_of_the_address_space()
+fn a_segment_may_end_at_the_top_of_its_class_address_space()
 -> Result<(), ElfParserError> {
-    let top = u64::MAX - 0xfff;
-    let bytes = Elf::elf64()
-        .with(&[load(DATA, top, 8, 0xfff, PF_R)], DATA + 8)
+    // Each segment ends at the highest address of its class.
+    let top32 = u64::from(u32::MAX) - 0xfff;
+    let bytes = Elf::elf32()
+        .with(&[load(DATA, top32, 8, 0xfff, PF_R)], DATA + 8)
         .build();
-    let info = Target::X86_64.parse(&bytes[..], 0)?;
+    let info = Target::X86.parse(&bytes[..], 0)?;
     let r = LOAD | ExecSectype::READ;
-    assert_eq!(segments(&info)?, [(0x200, 8, usize::MAX - 0xfff, 0xfff, r)]);
+    assert_eq!(segments(&info)?, [(0x200, 8, 0xffff_f000, 0xfff, r)]);
+
+    let top64 = u64::MAX - 0xfff;
+    let bytes = Elf::elf64()
+        .with(&[load(DATA, top64, 8, 0xfff, PF_R)], DATA + 8)
+        .build();
+    let info = Target::X86_64.parse(&bytes[..], 0);
+    if usize::BITS == 64 {
+        let addr = usize::MAX - 0xfff;
+        assert_eq!(segments(&info?)?, [(0x200, 8, addr, 0xfff, r)]);
+    } else {
+        // A machine whose usize cannot hold the addresses refuses them.
+        assert_eq!(info.err(), Some(ElfParserError::Corrupted));
+    }
     Ok(())
 }
 
