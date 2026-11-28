@@ -1,0 +1,43 @@
+[package]
+name = "elfldr"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+authors = ["Leonardo Lopes Pereira <leonardolopespereira@outlook.com>"]
+license = "MIT"
+description = "no_std loader for static ELF executables, for kernels (in development)"
+repository = "https://github.com/llp42/elfldr"
+readme = "README.md"
+keywords = ["elf", "loader", "kernel", "no-std", "osdev"]
+categories = ["no-std", "no-std::no-alloc", "os", "parser-implementations"]
+include = ["/src", "/README.md", "/LICENSE"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unfulfilled_lint_expectations = "deny"
+missing_docs = "deny"
+elided_lifetimes_in_paths = "deny"
+unused_qualifications = "deny"
+trivial_numeric_casts = "deny"
+non_ascii_idents = "deny"
+meta_variable_misuse = "deny"
+let_underscore_drop = "deny"
+macro_use_extern_crate = "deny"
+missing_debug_implementations = "deny"
+unreachable_pub = "deny"
+unused_results = "deny"
+rust_2018_idioms = { level = "deny", priority = -1 }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+nursery = { level = "deny", priority = -1 }
+cargo = { level = "deny", priority = -1 }
+missing_safety_doc = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+allow_attributes = "deny"
+struct_field_names = "allow"  # fields follow the ELF header's e_* and p_* names
+redundant_pub_crate = "allow"  # conflicts with rustc's unreachable_pub
