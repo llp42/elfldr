@@ -1,0 +1,88 @@
+name: Test
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+# A new push supersedes the runs of the one before.
+concurrency:
+  group: test-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-rust
+        with:
+          targets: >-
+            x86_64-unknown-none,aarch64-unknown-none,riscv64gc-unknown-none-elf,riscv32imac-unknown-none-elf,thumbv7em-none-eabi
+      - run: cargo test --locked
+      # The crate as cargo publish uploads it, built on its own, so that a release cannot fail at the upload, and its
+      # tests run from the package, so that it cannot ship without a file they need.
+      - run: |
+          cargo package --locked -p elfldr
+          crate=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "elfldr") | .version')
+          cargo test --locked --manifest-path "target/package/elfldr-$crate/Cargo.toml"
+      # no_std: bare-metal targets have no std to link. One for each machine with a native target, each of which builds
+      # its own Target::NATIVE; the i686 Miri run builds 32-bit x86's.
+      - run: |
+          for target in x86_64-unknown-none aarch64-unknown-none riscv64gc-unknown-none-elf \
+                        riscv32imac-unknown-none-elf thumbv7em-none-eabi; do
+            cargo build --locked --target "$target"
+          done
+
+  miri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # A 32-bit usize, which cannot hold a 64-bit image's high addresses, and 32-bit x86 as the native target.
+          - name: i686
+            target: i686-unknown-linux-gnu
+          # Big-endian, and a machine with no native target, where parse does not exist.
+          - name: s390x
+            target: s390x-unknown-linux-gnu
+    name: miri (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v7
+      # Miri needs nightly. The nightly is pinned like the stable toolchain, so that a new one cannot fail a PR that
+      # changed nothing.
+      - uses: ./.github/actions/setup-rust
+        with:
+          toolchain: nightly-2026-10-04
+          components: miri,rust-src
+      # Miri runs the tests and the doctests for the target, with no cross toolchain.
+      - run: cargo miri test --locked --target "$TARGET"
+        env:
+          MIRIFLAGS: -Zmiri-strict-provenance
+          TARGET: ${{ matrix.target }}
+
+  msrv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # The rust-version of Cargo.toml, read with the runner's own cargo, so that this job cannot drift from it. The
+      # .0 release exactly: rustup resolves a bare 1.99 to the newest 1.99 patch.
+      - id: msrv
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "elfldr") | .rust_version // empty')
+          if [[ -z "$version" ]]; then
+            echo "::error::Cargo.toml sets no rust-version"
+            exit 1
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+$ ]] && version="$version.0"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup-rust
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+      # The library alone, as the minimum version is promised for it and not for the tests.
+      - run: cargo build --lib --locked
