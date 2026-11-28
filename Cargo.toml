@@ -5,12 +5,15 @@ edition = "2024"
 rust-version = "1.99"
 authors = ["Leonardo Lopes Pereira <leonardolopespereira@outlook.com>"]
 license = "MIT"
-description = "no_std loader for static ELF executables, for kernels (in development)"
+description = "no_std loader for static ELF executables, for kernels: recognizes an image and checks the segments to place"
 repository = "https://github.com/llp42/elfldr"
 readme = "README.md"
 keywords = ["elf", "loader", "kernel", "no-std", "osdev"]
 categories = ["no-std", "no-std::no-alloc", "os", "parser-implementations"]
-include = ["/src", "/README.md", "/LICENSE"]
+include = ["/src", "/tests", "/README.md", "/LICENSE"]
+
+[dependencies]
+bitflags = { version = "2.4", default-features = false }
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
